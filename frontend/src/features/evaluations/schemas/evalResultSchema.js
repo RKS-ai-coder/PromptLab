@@ -11,7 +11,7 @@ export const evalResultSchema = z.object({
       z.coerce
         .number()
         .min(0, "Score must be at least 0")
-        .max(10, "Score must be at most 10"),
+        .max(100, "Score must be at most 100"),
       z.literal(""),
       z.null(),
     ])

@@ -28,6 +28,11 @@ def root():
     }
 
 
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}
+
+
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(projects.router)

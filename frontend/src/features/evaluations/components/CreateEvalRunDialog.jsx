@@ -48,14 +48,18 @@ export default function CreateEvalRunDialog({
   const selectedPromptVersionId = useWatch({ control: form.control, name: "prompt_version_id" });
   const { data: versions, isLoading: versionsLoading } = usePromptVersions(selectedPromptId);
 
-  // Auto-select latest version when a prompt is chosen
+  // Auto-select latest version only when no valid version is selected
   useEffect(() => {
     if (versions && versions.length > 0) {
-      form.setValue("prompt_version_id", versions[0].id);
+      const currentVersionId = form.getValues("prompt_version_id");
+      const isValid = versions.some((v) => String(v.id) === String(currentVersionId));
+      if (!currentVersionId || !isValid) {
+        form.setValue("prompt_version_id", versions[0].id, { shouldValidate: true });
+      }
     } else {
-      form.setValue("prompt_version_id", "");
+      form.setValue("prompt_version_id", "", { shouldValidate: true });
     }
-  }, [versions, form]);
+  }, [versions, selectedPromptId, form]);
 
   // Reset form on open
   useEffect(() => {

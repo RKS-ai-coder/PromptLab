@@ -79,6 +79,40 @@ def test_login_user(client):
     assert data["user"]["email"] == TEST_EMAIL
 
 
+def test_login_user_with_username(client):
+    create_user(client)
+
+    response = client.post(
+        "/auth/login",
+        json={
+            "username": TEST_USERNAME,
+            "password": TEST_PASSWORD,
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert "access_token" in data
+    assert data["user"]["username"] == TEST_USERNAME
+
+
+def test_login_user_form_data(client):
+    create_user(client)
+
+    response = client.post(
+        "/auth/login",
+        data={
+            "username": TEST_EMAIL,
+            "password": TEST_PASSWORD,
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert "access_token" in data
+    assert data["user"]["email"] == TEST_EMAIL
+
+
 def test_login_invalid_password(client):
     create_user(client)
 

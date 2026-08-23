@@ -45,9 +45,14 @@ def create_user(db: Session, username: str, email: str, password: str) -> models
     return user
 
 
-def authenticate_user(db: Session, email: str, password: str,
+def authenticate_user(
+    db: Session,
+    email: str,
+    password: str,
 ) -> models.User | None:
     user = get_user_by_email(db, email)
+    if not user:
+        user = get_user_by_username(db, email)
 
     if not user:
         return None

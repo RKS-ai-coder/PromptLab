@@ -10,6 +10,7 @@ import {
   Eye,
   CheckSquare2,
   ListPlus,
+  ListFilter,
   Sparkles,
   Layers,
   ChevronDown,
@@ -30,10 +31,11 @@ import {
 
 import EvalResultFormDialog from "./EvalResultFormDialog";
 import DeleteEvalResultDialog from "./DeleteEvalResultDialog";
+import SelectTestCasesDialog from "./SelectTestCasesDialog";
 import TestCaseDetailModal from "@/features/testCases/components/TestCaseDetailModal";
 import { useCreateEvalResult } from "../hooks/useCreateEvalResult";
 
-function ScoreBadge({ score }) {
+function ScoreBadge({ score, maxScore = 100 }) {
   if (score === null || score === undefined) {
     return (
       <Badge variant="outline" className="font-mono text-xs text-muted-foreground bg-muted/40">
@@ -42,16 +44,17 @@ function ScoreBadge({ score }) {
     );
   }
 
+  const ratio = maxScore > 0 ? score / maxScore : score / 100;
   let colorClass = "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30";
-  if (score < 4) {
+  if (ratio < 0.4) {
     colorClass = "bg-destructive/10 text-destructive border-destructive/30";
-  } else if (score < 7) {
+  } else if (ratio < 0.7) {
     colorClass = "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30";
   }
 
   return (
     <Badge variant="outline" className={`font-mono text-xs font-bold px-2 py-0.5 ${colorClass}`}>
-      {score} / 10
+      {score} / {maxScore}
     </Badge>
   );
 }
@@ -68,6 +71,7 @@ export default function EvalResultsTable({
   const [deletingResult, setDeletingResult] = useState(null);
   const [inspectingTestCase, setInspectingTestCase] = useState(null);
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [selectTestCasesOpen, setSelectTestCasesOpen] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
   const [expandedRowId, setExpandedRowId] = useState(null);
 
@@ -224,16 +228,29 @@ export default function EvalResultsTable({
 
           <div className="flex items-center gap-2 flex-wrap">
             {unassignedTestCases.length > 0 && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleBatchPopulate}
-                disabled={createResultMutation.isPending}
-                className="gap-1.5 text-xs h-8"
-              >
-                <ListPlus className="h-3.5 w-3.5" />
-                <span>Populate {unassignedTestCases.length} Test Cases</span>
-              </Button>
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSelectTestCasesOpen(true)}
+                  disabled={createResultMutation.isPending}
+                  className="gap-1.5 text-xs h-8 text-primary border-primary/30 hover:bg-primary/5"
+                >
+                  <ListFilter className="h-3.5 w-3.5" />
+                  <span>Choose Test Cases</span>
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleBatchPopulate}
+                  disabled={createResultMutation.isPending}
+                  className="gap-1.5 text-xs h-8 text-muted-foreground"
+                >
+                  <ListPlus className="h-3.5 w-3.5" />
+                  <span>Populate All ({unassignedTestCases.length})</span>
+                </Button>
+              </>
             )}
 
             <Button
@@ -257,30 +274,43 @@ export default function EvalResultsTable({
               <div className="space-y-1">
                 <p className="text-sm font-semibold text-foreground">No Results Recorded Yet</p>
                 <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                  Click "Execute Evaluation" to run the LLM benchmark, or manually record results against test cases.
+                  Click "Execute Evaluation" to run the LLM benchmark, or select specific test cases to benchmark.
                 </p>
               </div>
-              <div className="pt-2 flex items-center justify-center gap-2">
+              <div className="pt-2 flex items-center justify-center gap-2 flex-wrap">
                 {testCases.length > 0 && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleBatchPopulate}
-                    disabled={createResultMutation.isPending}
-                    className="gap-1.5"
-                  >
-                    <ListPlus className="h-3.5 w-3.5" />
-                    <span>Populate All Test Cases ({testCases.length})</span>
-                  </Button>
+                  <>
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={() => setSelectTestCasesOpen(true)}
+                      disabled={createResultMutation.isPending}
+                      className="gap-1.5"
+                    >
+                      <ListFilter className="h-3.5 w-3.5" />
+                      <span>Choose Test Cases to Benchmark</span>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleBatchPopulate}
+                      disabled={createResultMutation.isPending}
+                      className="gap-1.5"
+                    >
+                      <ListPlus className="h-3.5 w-3.5" />
+                      <span>Populate All ({testCases.length})</span>
+                    </Button>
+                  </>
                 )}
                 <Button
                   size="sm"
+                  variant="outline"
                   onClick={() => setCreateModalOpen(true)}
                   disabled={testCases.length === 0}
                   className="gap-1.5"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  <span>Record Result</span>
+                  <span>Record Result Manually</span>
                 </Button>
               </div>
             </div>
@@ -510,6 +540,15 @@ export default function EvalResultsTable({
         evalRunId={evalRunId}
         testCases={testCases}
         evalResult={editingResult}
+      />
+
+      {/* Select Specific Test Cases Dialog */}
+      <SelectTestCasesDialog
+        open={selectTestCasesOpen}
+        onOpenChange={setSelectTestCasesOpen}
+        evalRunId={evalRunId}
+        testCases={testCases}
+        results={results}
       />
 
       {/* Delete Result Dialog */}

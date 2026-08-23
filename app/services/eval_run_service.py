@@ -136,6 +136,12 @@ def update_eval_run(
     if payload.status is not None:
         eval_run.status = payload.status
 
+    if payload.prompt_version_id is not None:
+        eval_run.prompt_version_id = payload.prompt_version_id
+
+    if payload.rubric_id is not None:
+        eval_run.rubric_id = payload.rubric_id
+
     db.commit()
     db.refresh(eval_run)
 

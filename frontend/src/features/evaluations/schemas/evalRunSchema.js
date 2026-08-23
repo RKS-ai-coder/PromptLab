@@ -36,4 +36,11 @@ export const evalRunUpdateSchema = z.object({
     .optional()
     .or(z.literal("")),
   status: evalRunStatusEnum,
+  prompt_id: z.coerce.number().positive().optional().or(z.literal("")),
+  prompt_version_id: z.coerce.number().positive().optional().or(z.literal("")),
+  rubric_id: z.union([
+    z.coerce.number().positive(),
+    z.literal(""),
+    z.null(),
+  ]).optional(),
 });

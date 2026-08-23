@@ -46,7 +46,7 @@ export default function PromptDetailPage() {
 
   // Derive the active version safely without setState in effect
   const selectedVersion =
-    versions?.find((v) => v.id === selectedVersionId) ||
+    versions?.find((v) => String(v.id) === String(selectedVersionId)) ||
     (versions && versions.length > 0 ? versions[0] : null);
 
   const activeVersionId = selectedVersion?.id ?? null;

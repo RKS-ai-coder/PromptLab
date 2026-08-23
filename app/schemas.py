@@ -145,6 +145,8 @@ class EvalRunUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=1000)
     status: EvalRunStatus | None = None
+    prompt_version_id: int | None = None
+    rubric_id: int | None = None
 
 
 class EvalRunResponse(BaseModel):

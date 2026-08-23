@@ -1,3 +1,4 @@
+import urllib.parse
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
@@ -51,10 +52,16 @@ async def login(
             email = form.get("username") or form.get("email")
             password = form.get("password")
         except Exception:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Invalid form data",
-            )
+            try:
+                raw_body = await request.body()
+                parsed = urllib.parse.parse_qs(raw_body.decode("utf-8"))
+                email = (parsed.get("username") or parsed.get("email") or [None])[0]
+                password = (parsed.get("password") or [None])[0]
+            except Exception:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail="Invalid form data",
+                )
 
     if not email or not password:
         raise HTTPException(

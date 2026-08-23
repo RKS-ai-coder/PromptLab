@@ -42,17 +42,34 @@ async def execute_evaluation(
         rubric=rubric,
     )
 
-    test_cases = list(
+    # Check if specific test cases are pre-assigned in this evaluation run
+    existing_results = list(
         db.scalars(
-            select(TestCase)
-            .where(TestCase.project_id == eval_run.project_id)
-            .order_by(TestCase.id)
+            select(EvalResults).where(EvalResults.run_id == run_id)
         ).all()
     )
 
+    if existing_results:
+        selected_tc_ids = [res.test_case_id for res in existing_results]
+        test_cases = list(
+            db.scalars(
+                select(TestCase)
+                .where(TestCase.id.in_(selected_tc_ids))
+                .order_by(TestCase.id)
+            ).all()
+        )
+    else:
+        test_cases = list(
+            db.scalars(
+                select(TestCase)
+                .where(TestCase.project_id == eval_run.project_id)
+                .order_by(TestCase.id)
+            ).all()
+        )
+
     if not test_cases:
         raise ValueError(
-            "No test cases found for this project."
+            "No test cases found for this evaluation run. Please add test cases first."
         )
 
     criteria = [
@@ -66,12 +83,7 @@ async def execute_evaluation(
         for criterion in rubric.criteria
     ]
 
-    # Clean up previous results if re-executing
-    existing_results = list(
-        db.scalars(
-            select(EvalResults).where(EvalResults.run_id == run_id)
-        ).all()
-    )
+    # Clean up previous results before re-evaluating
     for res in existing_results:
         db.delete(res)
     db.flush()

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -12,7 +12,14 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { ListFilter, Search, CheckSquare, Square, Loader2, CheckCircle2 } from "lucide-react";
+import {
+  ListFilter,
+  Search,
+  CheckSquare,
+  Square,
+  Loader2,
+  CheckCircle2,
+} from "lucide-react";
 import { useCreateEvalResult } from "../hooks/useCreateEvalResult";
 
 export default function SelectTestCasesDialog({
@@ -24,6 +31,7 @@ export default function SelectTestCasesDialog({
 }) {
   const [search, setSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState(new Set());
+
   const createResultMutation = useCreateEvalResult();
 
   const alreadyAddedIds = useMemo(() => {
@@ -35,38 +43,50 @@ export default function SelectTestCasesDialog({
   }, [testCases, alreadyAddedIds]);
 
   const filteredTestCases = useMemo(() => {
-    if (!search.trim()) return availableTestCases;
+    if (!search.trim()) {
+      return availableTestCases;
+    }
+
     const q = search.toLowerCase();
+
     return availableTestCases.filter(
       (tc) =>
         tc.title.toLowerCase().includes(q) ||
         tc.input_text.toLowerCase().includes(q) ||
-        (tc.expected_notes && tc.expected_notes.toLowerCase().includes(q))
+        (tc.expected_notes &&
+          tc.expected_notes.toLowerCase().includes(q))
     );
   }, [availableTestCases, search]);
 
-  useEffect(() => {
-    if (open) {
+  const handleOpenChange = (nextOpen) => {
+    if (nextOpen) {
       setSearch("");
-      // Default: select all currently unassigned test cases
-      setSelectedIds(new Set(availableTestCases.map((tc) => tc.id)));
+      setSelectedIds(
+        new Set(availableTestCases.map((tc) => tc.id))
+      );
     }
-  }, [open, availableTestCases]);
+
+    onOpenChange(nextOpen);
+  };
 
   const handleToggle = (id) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
+
       if (next.has(id)) {
         next.delete(id);
       } else {
         next.add(id);
       }
+
       return next;
     });
   };
 
   const handleSelectAll = () => {
-    setSelectedIds(new Set(filteredTestCases.map((tc) => tc.id)));
+    setSelectedIds(
+      new Set(filteredTestCases.map((tc) => tc.id))
+    );
   };
 
   const handleDeselectAll = () => {
@@ -75,13 +95,17 @@ export default function SelectTestCasesDialog({
 
   const handleConfirm = async () => {
     const toAdd = Array.from(selectedIds);
+
     if (toAdd.length === 0) {
       toast.error("Please select at least one test case to add.");
       return;
     }
 
     try {
-      toast.info(`Adding ${toAdd.length} selected test cases to this evaluation run...`);
+      toast.info(
+        `Adding ${toAdd.length} selected test cases to this evaluation run...`
+      );
+
       for (const tcId of toAdd) {
         await createResultMutation.mutateAsync({
           evalRunId,
@@ -91,27 +115,42 @@ export default function SelectTestCasesDialog({
           notes: null,
         });
       }
-      toast.success(`Added ${toAdd.length} test cases to the evaluation run!`);
-      onOpenChange(false);
+
+      toast.success(
+        `Added ${toAdd.length} test cases to the evaluation run!`
+      );
+
+      handleOpenChange(false);
     } catch (err) {
-      toast.error(err.response?.data?.detail || "Failed to add test cases");
+      toast.error(
+        err.response?.data?.detail ||
+          "Failed to add test cases"
+      );
     }
   };
 
   const isPending = createResultMutation.isPending;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={handleOpenChange}
+    >
       <DialogContent className="sm:max-w-2xl max-h-[85vh] flex flex-col">
         <DialogHeader>
           <div className="flex items-center gap-2">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <ListFilter className="h-4 w-4" />
             </div>
-            <DialogTitle>Select Test Cases for Evaluation</DialogTitle>
+
+            <DialogTitle>
+              Select Test Cases for Evaluation
+            </DialogTitle>
           </div>
+
           <DialogDescription>
-            Choose the specific test cases you want to benchmark in this evaluation run.
+            Choose the specific test cases you want to benchmark
+            in this evaluation run.
           </DialogDescription>
         </DialogHeader>
 
@@ -120,6 +159,7 @@ export default function SelectTestCasesDialog({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="relative flex-1">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+
               <Input
                 placeholder="Search test cases by title or input..."
                 className="pl-8.5 h-9 text-xs"
@@ -135,18 +175,25 @@ export default function SelectTestCasesDialog({
                 variant="outline"
                 size="sm"
                 onClick={handleSelectAll}
-                disabled={filteredTestCases.length === 0 || isPending}
+                disabled={
+                  filteredTestCases.length === 0 ||
+                  isPending
+                }
                 className="h-8 text-xs gap-1"
               >
                 <CheckSquare className="h-3.5 w-3.5" />
                 <span>Select All</span>
               </Button>
+
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={handleDeselectAll}
-                disabled={selectedIds.size === 0 || isPending}
+                disabled={
+                  selectedIds.size === 0 ||
+                  isPending
+                }
                 className="h-8 text-xs gap-1"
               >
                 <Square className="h-3.5 w-3.5" />
@@ -166,10 +213,13 @@ export default function SelectTestCasesDialog({
             ) : (
               filteredTestCases.map((tc) => {
                 const isSelected = selectedIds.has(tc.id);
+
                 return (
                   <div
                     key={tc.id}
-                    onClick={() => !isPending && handleToggle(tc.id)}
+                    onClick={() =>
+                      !isPending && handleToggle(tc.id)
+                    }
                     className={`flex items-start gap-3 p-3 transition-colors cursor-pointer rounded-lg ${
                       isSelected
                         ? "bg-primary/5 border border-primary/20"
@@ -178,19 +228,30 @@ export default function SelectTestCasesDialog({
                   >
                     <Checkbox
                       checked={isSelected}
-                      onCheckedChange={() => handleToggle(tc.id)}
+                      onCheckedChange={() =>
+                        handleToggle(tc.id)
+                      }
+                      onClick={(e) =>
+                        e.stopPropagation()
+                      }
                       disabled={isPending}
                       className="mt-0.5"
                     />
+
                     <div className="flex-1 min-w-0 space-y-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-xs text-foreground truncate">
                           {tc.title}
                         </span>
-                        <Badge variant="outline" className="font-mono text-[10px] shrink-0">
+
+                        <Badge
+                          variant="outline"
+                          className="font-mono text-[10px] shrink-0"
+                        >
                           #{tc.id}
                         </Badge>
                       </div>
+
                       <p className="font-mono text-[11px] text-muted-foreground line-clamp-2 leading-relaxed whitespace-pre-wrap">
                         {tc.input_text}
                       </p>
@@ -203,12 +264,17 @@ export default function SelectTestCasesDialog({
 
           <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
             <span>
-              {selectedIds.size} of {availableTestCases.length} available test cases selected
+              {selectedIds.size} of{" "}
+              {availableTestCases.length} available test
+              cases selected
             </span>
+
             {alreadyAddedIds.size > 0 && (
               <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                <span>{alreadyAddedIds.size} already in this run</span>
+                <span>
+                  {alreadyAddedIds.size} already in this run
+                </span>
               </span>
             )}
           </div>
@@ -218,15 +284,18 @@ export default function SelectTestCasesDialog({
           <Button
             type="button"
             variant="outline"
-            onClick={() => onOpenChange(false)}
+            onClick={() => handleOpenChange(false)}
             disabled={isPending}
           >
             Cancel
           </Button>
+
           <Button
             type="button"
             onClick={handleConfirm}
-            disabled={isPending || selectedIds.size === 0}
+            disabled={
+              isPending || selectedIds.size === 0
+            }
             className="gap-1.5"
           >
             {isPending ? (
@@ -235,7 +304,9 @@ export default function SelectTestCasesDialog({
                 <span>Adding Test Cases...</span>
               </>
             ) : (
-              <span>Add {selectedIds.size} Test Cases</span>
+              <span>
+                Add {selectedIds.size} Test Cases
+              </span>
             )}
           </Button>
         </DialogFooter>

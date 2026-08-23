@@ -42,7 +42,10 @@ packaging==26.3
 passlib==1.7.4
 pluggy==1.6.0
 psycopg[binary]==3.2.12
+<<<<<<< HEAD
 psycopg2-binary==2.9.12
+=======
+>>>>>>> f9cab5f (update dependencies)
 pyasn1==0.6.4
 pyasn1_modules==0.4.2
 pycparser==3.0

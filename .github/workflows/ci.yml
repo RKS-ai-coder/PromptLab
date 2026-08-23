@@ -47,5 +47,10 @@ jobs:
 
       - name: Run tests
         env:
+          DATABASE_URL: ******localhost:5432/promptlab_test
           TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/promptlab_test
+          JWT_SECRET_KEY: ci_test_secret_key
+          LLM_PROVIDER: gemini
+          LLM_MODEL: gemini-2.5-flash
+          LLM_API_KEY: ci_dummy_key
         run: pytest -v

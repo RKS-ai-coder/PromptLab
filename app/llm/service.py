@@ -1,72 +1,59 @@
-import logging
-from app.core.config import settings
-
-logger = logging.getLogger(__name__)
+from app.core.exceptions import LLMConfigurationError, LLMProviderError
+from app.llm.provider import call_with_retry, resolve_llm_client
 
 
-def is_valid_gemini_key(key: str | None) -> bool:
-    if not key or not str(key).strip():
-        return False
-    stripped = str(key).strip()
-    if stripped.startswith("AQ.") or stripped == "your-gemini-api-key" or len(stripped) < 20:
-        return False
-    return True
-
-
-def get_gemini_model_name(model_name: str | None) -> str:
-    if not model_name:
-        return "gemini-1.5-flash"
-    stripped = str(model_name).strip()
-    # Normalize unreleased/invalid variations
-    if "2.5" in stripped:
-        return "gemini-1.5-flash"
-    return stripped
+def _extract_response_text(content: object) -> str:
+    """Extract plain text from string or block-list AIMessage content."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts: list[str] = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict) and block.get("type") == "text":
+                text_val = block.get("text")
+                if isinstance(text_val, str):
+                    parts.append(text_val)
+        if parts:
+            return "".join(parts)
+    return str(content)
 
 
 class LLMService:
+    """Service for generating prompt responses using the configured LLM provider."""
 
     def __init__(self):
-        self.api_key = (settings.LLM_API_KEY or "").strip()
-        self.model = get_gemini_model_name(settings.LLM_MODEL)
-        self.use_live_api = is_valid_gemini_key(self.api_key)
-        self.llm = None
-
-        if self.use_live_api:
-            try:
-                from langchain_google_genai import ChatGoogleGenerativeAI
-                self.llm = ChatGoogleGenerativeAI(
-                    model=self.model,
-                    temperature=0,
-                    google_api_key=self.api_key,
-                )
-            except Exception as exc:
-                logger.warning("Could not initialize ChatGoogleGenerativeAI: %s. Using fallback.", exc)
-                self.use_live_api = False
+        self.provider, self.model, self.llm = resolve_llm_client()
 
     async def generate(
         self,
         prompt: str,
         input_text: str,
     ) -> str:
-        if self.use_live_api and self.llm:
-            try:
-                response = await self.llm.ainvoke(
-                    [
-                        ("system", prompt),
-                        ("human", input_text),
-                    ]
-                )
-                return str(response.content)
-            except Exception as e:
-                err_str = str(e).lower()
-                if "unauthenticated" in err_str or "401" in err_str or "api_key" in err_str or "credentials" in err_str:
-                    logger.warning("LLM API authentication failed, using intelligent simulation: %s", e)
-                    return self._fallback_generate(prompt, input_text)
-                raise
+        if self.provider == "mock":
+            return self._mock_generate(prompt, input_text)
 
-        return self._fallback_generate(prompt, input_text)
+        if self.llm is None:
+            raise LLMConfigurationError("Gemini LLM client is not initialized.")
 
-    def _fallback_generate(self, prompt: str, input_text: str) -> str:
+        response = await call_with_retry(
+            lambda: self.llm.ainvoke(
+                [
+                    ("system", prompt),
+                    ("human", input_text),
+                ]
+            ),
+            context="LLM generation",
+        )
+        if response is None:
+            raise LLMProviderError("LLM generation returned an empty response.")
+        return _extract_response_text(response.content)
+
+    def _mock_generate(self, prompt: str, input_text: str) -> str:
+        return f"[MOCK] {self._heuristic_generate(prompt, input_text)}"
+
+    def _heuristic_generate(self, prompt: str, input_text: str) -> str:
         prompt_lower = prompt.lower()
         input_lower = input_text.lower()
 
@@ -79,14 +66,12 @@ class LLMService:
                 "work from home", "exclusive deal", "act now", "selected for"
             ]
             is_spam = any(indicator in input_lower for indicator in spam_indicators)
-            
+
             if "format" in prompt_lower or "reason:" in prompt_lower or "classification:" in prompt_lower:
                 if is_spam:
                     return "Classification: SPAM\nReason: The message contains unsolicited promotional claims, urgency triggers, or suspicious promises indicative of deceptive spam."
-                else:
-                    return "Classification: HAM\nReason: The message is a standard, legitimate operational or academic notification without deceptive intent."
-            else:
-                return "SPAM" if is_spam else "HAM"
+                return "Classification: HAM\nReason: The message is a standard, legitimate operational or academic notification without deceptive intent."
+            return "SPAM" if is_spam else "HAM"
 
         # Sentiment Analysis
         if "sentiment" in prompt_lower:
@@ -96,7 +81,7 @@ class LLMService:
             has_neg = any(w in input_lower for w in neg_words)
             if has_pos and not has_neg:
                 return "Sentiment: POSITIVE"
-            elif has_neg:
+            if has_neg:
                 return "Sentiment: NEGATIVE"
             return "Sentiment: NEUTRAL"
 

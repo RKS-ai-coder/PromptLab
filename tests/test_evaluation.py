@@ -232,7 +232,18 @@ def test_execute_eval_run_invalid_rubric_weights(client):
     assert "100" in response.json()["detail"]
 
 
-@pytest.mark.parametrize("bad_key", ["", "   ", "your-gemini-api-key", "AQ.fake_key_1234567890", "short"])
+@pytest.mark.parametrize(
+    "bad_key",
+    [
+        "",
+        "   ",
+        "your-gemini-api-key",
+        "your-actual-gemini-api-key",
+        "AQ.short",
+        "AQ.malformed key with spaces 123456",
+        "short",
+    ],
+)
 def test_gemini_provider_rejects_bad_key(monkeypatch, bad_key):
     monkeypatch.setattr(settings, "LLM_PROVIDER", "gemini")
     monkeypatch.setattr(settings, "LLM_API_KEY", bad_key)
@@ -242,6 +253,27 @@ def test_gemini_provider_rejects_bad_key(monkeypatch, bad_key):
 
     with pytest.raises(LLMConfigurationError):
         JudgeService()
+
+
+@pytest.mark.parametrize(
+    "valid_key",
+    [
+        "AIzaSyValidLookingDummyKey1234567890",
+        "AQ.Ab8RN6ValidGoogleAIStudioKey1234567890",
+    ],
+)
+def test_gemini_provider_accepts_valid_key_formats(monkeypatch, valid_key):
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "gemini")
+    monkeypatch.setattr(settings, "LLM_MODEL", "gemini-3.5-flash-lite")
+    monkeypatch.setattr(settings, "LLM_API_KEY", valid_key)
+
+    mock_llm = MagicMock()
+    with patch("langchain_google_genai.ChatGoogleGenerativeAI", return_value=mock_llm):
+        service = LLMService()
+        judge = JudgeService()
+
+    assert service.provider == "gemini"
+    assert judge.provider == "gemini"
 
 
 def test_gemini_provider_bad_key_marks_eval_run_failed(client, monkeypatch):

@@ -71,7 +71,7 @@ def sanitize_error_message(exc: BaseException | str) -> str:
         msg,
         flags=re.IGNORECASE,
     )
-    msg = re.sub(r"AIza[0-9A-Za-z_-]{10,}", "[REDACTED]", msg)
+    msg = re.sub(r"(?:AIza|AQ\.)[0-9A-Za-z_.-]{10,}", "[REDACTED]", msg)
     msg = re.sub(
         r"((?:x-goog-api-key|authorization)['\"]?\s*[:=]\s*['\"]?)(?:Bearer\s+)?[^'\"\s,}]+",
         r"\1[REDACTED]",

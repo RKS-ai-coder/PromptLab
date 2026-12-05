@@ -156,7 +156,7 @@ def test_production_gemini_settings_validation():
             DATABASE_URL="postgresql+psycopg://postgres:secret@localhost:5432/promptlab",
             JWT_SECRET_KEY="x" * 32,
             LLM_PROVIDER="gemini",
-            LLM_MODEL="gemini-2.5-flash",
+            LLM_MODEL="gemini-3.5-flash-lite",
             LLM_API_KEY="",
             DEBUG=False,
         )
@@ -170,20 +170,54 @@ def test_production_gemini_settings_validation():
             DEBUG=False,
         )
 
-    valid_prod = Settings(
-        _env_file=None,
-        DATABASE_URL="postgresql+psycopg://postgres:secret@localhost:5432/promptlab",
-        JWT_SECRET_KEY="x" * 32,
-        LLM_PROVIDER="gemini",
-        LLM_MODEL="gemini-2.5-flash",
-        LLM_API_KEY="AIzaSyValidLookingDummyKey1234567890",
-        CORS_ORIGINS="https://promptlab.example.com",
-        DEBUG=False,
-    )
-    assert valid_prod.DEBUG is False
-    assert valid_prod.LLM_PROVIDER == "gemini"
-    assert valid_prod.JWT_ALGORITHM == "HS256"
-    assert valid_prod.ACCESS_TOKEN_EXPIRE_MINUTES == 60
+    for valid_key in (
+        "AIzaSyValidLookingDummyKey1234567890",
+        "AQ.Ab8RN6ValidGoogleAIStudioKey1234567890",
+        "  AQ.Ab8RN6TrimmedGoogleAIStudioKey12345678  ",
+    ):
+        valid_prod = Settings(
+            _env_file=None,
+            DATABASE_URL="postgresql+psycopg://postgres:secret@localhost:5432/promptlab",
+            JWT_SECRET_KEY="x" * 32,
+            LLM_PROVIDER="gemini",
+            LLM_MODEL="gemini-3.5-flash-lite",
+            LLM_API_KEY=valid_key,
+            CORS_ORIGINS="https://promptlab.example.com",
+            DEBUG=False,
+        )
+        assert valid_prod.DEBUG is False
+        assert valid_prod.LLM_PROVIDER == "gemini"
+        assert valid_prod.LLM_API_KEY == valid_key.strip()
+        assert valid_prod.JWT_ALGORITHM == "HS256"
+        assert valid_prod.ACCESS_TOKEN_EXPIRE_MINUTES == 60
+
+
+@pytest.mark.parametrize(
+    "invalid_key",
+    [
+        "",
+        "   ",
+        "your-gemini-api-key",
+        "your-actual-gemini-api-key",
+        "ci-dummy-key",
+        "<your-gemini-api-key>",
+        "short",
+        "AQ.short",
+        "AQ.invalid key with spaces 1234567890",
+        "AIzaInvalid\nNewlineKey1234567890",
+    ],
+)
+def test_production_gemini_rejects_missing_placeholder_and_malformed_keys(invalid_key):
+    with pytest.raises(ValidationError, match="LLM_API_KEY"):
+        Settings(
+            _env_file=None,
+            DATABASE_URL="postgresql+psycopg://postgres:secret@localhost:5432/promptlab",
+            JWT_SECRET_KEY="x" * 32,
+            LLM_PROVIDER="gemini",
+            LLM_MODEL="gemini-3.5-flash-lite",
+            LLM_API_KEY=invalid_key,
+            DEBUG=False,
+        )
 
 
 def test_validation_errors_do_not_expose_secret_values():

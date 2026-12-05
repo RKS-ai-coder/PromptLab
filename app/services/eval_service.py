@@ -88,16 +88,16 @@ async def execute_evaluation(
         db.delete(res)
     db.flush()
 
-    if llm_service is None:
-        llm_service = LLMService()
-    if judge_service is None:
-        judge_service = JudgeService()
-
     eval_run.status = "running"
     db.commit()
     db.refresh(eval_run)
 
     try:
+        if llm_service is None:
+            llm_service = LLMService()
+        if judge_service is None:
+            judge_service = JudgeService()
+
         for test_case in test_cases:
             output = await llm_service.generate(
                 prompt=prompt_version.content,

@@ -14,3 +14,11 @@ def raise_conflict_from_integrity_error(
         status_code=status.HTTP_409_CONFLICT,
         detail=default_detail,
     )
+
+
+class LLMProviderError(Exception):
+    """Raised when an LLM provider call fails."""
+
+
+class LLMConfigurationError(LLMProviderError):
+    """Raised when the LLM provider is misconfigured or authentication fails."""

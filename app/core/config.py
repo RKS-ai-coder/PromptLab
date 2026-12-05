@@ -5,16 +5,35 @@ from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 INSECURE_JWT_SECRET = "change_this_to_a_long_random_secret_key"
-INSECURE_GEMINI_KEY = "your-gemini-api-key"
+INSECURE_GEMINI_KEYS = {
+    "your-gemini-api-key",
+    "your-actual-gemini-api-key",
+    "your_gemini_api_key",
+    "your_actual_gemini_api_key",
+    "replace-with-your-gemini-api-key",
+    "changeme",
+    "change-me",
+    "placeholder",
+    "ci-dummy-key",
+}
 SUPPORTED_LLM_PROVIDERS = {"gemini", "mock"}
 
 
 def is_valid_gemini_key(key: str | None) -> bool:
-    """Validate that a Gemini API key is present and not a known placeholder."""
+    """Validate that a Gemini API key is present, well-formed, and not a placeholder."""
     if not key or not str(key).strip():
         return False
     stripped = str(key).strip()
-    if stripped.startswith("AQ.") or stripped == INSECURE_GEMINI_KEY or len(stripped) < 20:
+    lowered = stripped.lower()
+    if any(ch.isspace() for ch in stripped):
+        return False
+    if (
+        lowered in INSECURE_GEMINI_KEYS
+        or lowered.startswith(("your-", "your_"))
+        or (stripped.startswith("<") and stripped.endswith(">"))
+    ):
+        return False
+    if len(stripped) < 20:
         return False
     return True
 
@@ -86,6 +105,12 @@ class Settings(BaseSettings):
                 "LLM_PROVIDER must be 'gemini' or 'mock'."
             )
         return normalized
+
+    @field_validator("LLM_API_KEY")
+    @classmethod
+    def normalize_llm_api_key(cls, value: str) -> str:
+        """Trim accidental surrounding whitespace from LLM_API_KEY."""
+        return (value or "").strip()
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
